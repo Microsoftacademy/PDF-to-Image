@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to Image Converter</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            background-color: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        #container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 100%;
+            max-width: 500px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        label {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+        label:hover {
+            background-color: #0056b3;
+        }
+        #spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #09f;
+            animation: spin 1s ease infinite;
+            display: none;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+        #image-container {
+            margin-top: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+        }
+        .image-wrapper {
+            border: 1px solid #ddd;
+            padding: 5px;
+            border-radius: 5px;
+            background-color: #fafafa;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin-bottom: 10px;
+        }
+        a {
+            background-color: #28a745;
+            color: white;
+            padding: 8px 12px;
+            text-decoration: none;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        a:hover {
+            background-color: #218838;
+        }
+        #file-name {
+            margin-top: 15px;
+            font-style: italic;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="container">
+        <h1>PDF to Image Converter</h1>
+        <label for="pdf-file">Select PDF File</label>
+        <input type="file" id="pdf-file" accept="application/pdf">
+        <div id="file-name">No file selected</div>
+        <div id="spinner"></div>
+        <div id="image-container"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.11.338/pdf.min.js"></script>
+    <script>
+        const pdfFileInput = document.getElementById('pdf-file');
+        const spinner = document.getElementById('spinner');
+        const imageContainer = document.getElementById('image-container');
+        const fileNameDisplay = document.getElementById('file-name');
+
+        pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.11.338/pdf.worker.min.js`;
+
+        pdfFileInput.addEventListener('change', handlePdfFile);
+
+        function handlePdfFile(event) {
+            const file = event.target.files[0];
+            if (file && file.type === 'application/pdf') {
+                fileNameDisplay.textContent = file.name;
+                imageContainer.innerHTML = '';
+                spinner.style.display = 'block';
+
+                const fileReader = new FileReader();
+                fileReader.onload = function() {
+                    const typedarray = new Uint8Array(this.result);
+                    renderPdf(typedarray);
+                };
+                fileReader.readAsArrayBuffer(file);
+            } else {
+                fileNameDisplay.textContent = 'Please select a valid PDF file.';
+                imageContainer.innerHTML = '';
+            }
+        }
+
+        async function renderPdf(pdfData) {
+            const loadingTask = pdfjsLib.getDocument({ data: pdfData });
+            const pdf = await loadingTask.promise;
+
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                
+                // Set a high scale for better quality
+                const scale = 3.0;
+                const viewport = page.getViewport({ scale: scale });
+
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+
+                const renderContext = {
+                    canvasContext: context,
+                    viewport: viewport
+                };
+
+                await page.render(renderContext).promise;
+
+                const imgWrapper = document.createElement('div');
+                imgWrapper.className = 'image-wrapper';
+
+                const img = document.createElement('img');
+                img.src = canvas.toDataURL('image/png');
+                
+                const downloadLink = document.createElement('a');
+                downloadLink.href = img.src;
+                downloadLink.download = `page_${i}.png`;
+                downloadLink.textContent = 'Download Image';
+
+                imgWrapper.appendChild(img);
+                imgWrapper.appendChild(downloadLink);
+                imageContainer.appendChild(imgWrapper);
+            }
+
+            spinner.style.display = 'none';
+        }
+    </script>
+
+</body>
+</html>
